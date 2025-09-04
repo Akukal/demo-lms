@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prototipe Interaktif LMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Energetic Orange & Yellow -->
+    <!-- Application Structure Plan: Menggunakan pendekatan Single Page Application (SPA) dengan beberapa 'halaman' berupa div yang ditampilkan/disembunyikan menggunakan JavaScript. Alur navigasi dirancang secara hierarkis (Login -> Dashboard -> Kelas -> Mata Pelajaran -> Konten) untuk meniru alur kerja pengguna yang logis dan intuitif. Pendekatan ini dipilih karena memberikan pengalaman yang mulus tanpa memuat ulang halaman, ideal untuk mendemonstrasikan alur aplikasi yang kompleks secara efisien dalam satu file. Interaksi utama berpusat pada klik kartu, tab, dan tombol untuk menavigasi dan memicu tindakan, seperti membuat konten atau mengerjakan ujian. -->
+    <!-- Visualization & Content Choices: Dashboard ditampilkan sebagai grid kartu untuk visualisasi yang cepat dan akses mudah. Detail kelas dan mata pelajaran menggunakan tab dan daftar terstruktur untuk mengorganisir informasi yang padat. Untuk analisis hasil ujian, digunakan Chart.js (Bar Chart) untuk menampilkan distribusi nilai, memberikan wawasan visual yang lebih cepat daripada tabel biasa. Proses pengerjaan ujian dirancang per-soal untuk fokus. Pilihan ini mendukung tujuan utama yaitu kemudahan navigasi dan pemahaman informasi yang efektif. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F8F9FA; }
+        .page { display: none; }
+        .active-page { display: block; }
+        .tab-button { transition: all 0.3s ease; }
+        .tab-button.active { border-color: #FE4D01; color: #FE4D01; }
+        .card-hover { transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out; }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+        }
+        .modal-content {
+            transform: scale(0.95);
+            opacity: 0;
+            transition: all 0.2s ease-out;
+        }
+        .modal-overlay.flex {
+            display: flex;
+        }
+        .modal-overlay.flex .modal-content {
+            transform: scale(1);
+            opacity: 1;
+        }
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translate(-50%, 200%);
+            transition: transform 0.3s ease-in-out;
+            z-index: 100;
+        }
+        .notification.show {
+            transform: translate(-50%, 0);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div id="app-container" class="max-w-7xl mx-auto p-4 md:p-6 lg:p-8">
+
+        <!-- ===== PAGE: LOGIN ===== -->
+        <div id="login-page" class="page active-page">
+            <div class="min-h-screen flex flex-col items-center justify-center">
+                <div class="text-center mb-12">
+                     <h1 class="text-5xl font-bold text-[#243771]">LMS Platform</h1>
+                     <p class="text-gray-500 mt-2 text-lg">Prototipe Interaktif untuk Sistem Manajemen Pembelajaran</p>
+                </div>
+                <div class="w-full max-w-sm p-8 bg-white rounded-2xl shadow-lg">
+                    <h2 class="text-2xl font-semibold text-center text-gray-700 mb-6">Pilih Peran Anda</h2>
+                    <div class="space-y-4">
+                        <button onclick="loginAs('instructor')" class="w-full bg-[#FE4D01] hover:bg-[#E64500] text-white font-bold py-3 px-4 rounded-lg transition duration-300 ease-in-out transform hover:scale-105">Masuk sebagai Guru</button>
+                        <button onclick="loginAs('student')" class="w-full bg-[#FFC100] hover:bg-[#E6AE00] text-gray-800 font-bold py-3 px-4 rounded-lg transition duration-300 ease-in-out transform hover:scale-105">Masuk sebagai Siswa</button>
+                    </div>
+                </div>
+                <p class="text-center text-gray-400 mt-8 text-sm">Ini adalah prototipe. Tidak ada autentikasi nyata yang diperlukan.</p>
+            </div>
+        </div>
+
+        <!-- ===== PAGE: INSTRUCTOR DASHBOARD ===== -->
+        <div id="instructor-dashboard-page" class="page">
+            <header class="flex justify-between items-center mb-6 pb-4 border-b">
+                <div>
+                    <h1 class="text-3xl font-bold text-[#243771]">Dashboard Guru</h1>
+                    <p class="text-gray-500">Selamat datang, Budi Do Re Mi</p>
+                </div>
+                <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg">Keluar</button>
+            </header>
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-semibold">Kelas Anda</h2>
+                <button onclick="openModal('create-classroom-modal')" class="bg-[#FE4D01] hover:bg-[#E64500] text-white font-bold py-2 px-4 rounded-lg">+ Buat Kelas Baru</button>
+            </div>
+            <div id="instructor-class-list" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            </div>
+        </div>
+        
+        <!-- ===== PAGE: STUDENT DASHBOARD ===== -->
+        <div id="student-dashboard-page" class="page">
+            <header class="flex justify-between items-center mb-6 pb-4 border-b">
+                <div>
+                    <h1 class="text-3xl font-bold text-[#243771]">Dashboard Siswa</h1>
+                    <p class="text-gray-500">Selamat datang, Ani Lestari</p>
+                </div>
+                <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg">Keluar</button>
+            </header>
+             <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-semibold">Kelas Anda</h2>
+                <button onclick="openModal('join-classroom-modal')" class="bg-[#FFC100] hover:bg-[#E6AE00] text-gray-800 font-bold py-2 px-4 rounded-lg">Gabung Kelas</button>
+            </div>
+            <div id="student-class-list" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            </div>
+        </div>
+
+        <!-- ===== PAGE: CLASSROOM DETAIL ===== -->
+        <div id="classroom-detail-page" class="page">
+            <nav class="mb-4 text-sm text-gray-500" id="classroom-breadcrumbs"></nav>
+            <header class="mb-6 pb-4 border-b">
+                <h1 id="classroom-detail-title" class="text-3xl font-bold text-[#243771]"></h1>
+                <p id="classroom-detail-section" class="text-gray-500"></p>
+                <p class="text-sm mt-2">Kode Kelas: <span id="classroom-detail-code" class="font-mono bg-yellow-100 text-yellow-800 px-2 py-1 rounded"></span></p>
+            </header>
+            <div class="mb-6 border-b border-gray-200">
+                <nav class="flex space-x-4" id="classroom-tabs"></nav>
+            </div>
+            <div id="classroom-tab-content"></div>
+        </div>
+
+        <!-- ===== PAGE: COURSE DETAIL ===== -->
+        <div id="course-detail-page" class="page">
+            <nav class="mb-4 text-sm text-gray-500" id="course-breadcrumbs"></nav>
+            <header class="flex justify-between items-start mb-6 pb-4 border-b">
+                <div>
+                    <h1 id="course-detail-title" class="text-3xl font-bold text-[#243771]"></h1>
+                    <p id="course-detail-description" class="text-gray-500 mt-1 max-w-2xl"></p>
+                </div>
+                 <div id="course-action-buttons" class="space-x-2 flex-shrink-0"></div>
+            </header>
+            <div id="course-content-container" class="space-y-8"></div>
+        </div>
+        
+        <!-- ===== PAGE: ASSIGNMENT DETAIL (GURU & SISWA) ===== -->
+        <div id="assignment-detail-page" class="page">
+        </div>
+        
+        <!-- ===== PAGE: QUIZ TAKING ===== -->
+        <div id="quiz-taking-page" class="page">
+             <div class="max-w-4xl mx-auto">
+                 <header class="mb-6 pb-4 border-b text-center">
+                    <h1 id="quiz-title" class="text-3xl font-bold text-[#243771]"></h1>
+                    <div class="flex justify-between items-center mt-4 text-lg">
+                        <p id="quiz-progress" class="text-gray-600"></p>
+                        <p id="quiz-timer" class="font-semibold text-red-500"></p>
+                    </div>
+                </header>
+                <div id="quiz-question-container" class="bg-white p-8 rounded-lg shadow-md"></div>
+                <div class="mt-8 flex justify-between items-center">
+                    <button id="quiz-prev-btn" onclick="navigateQuestion(-1)" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-6 rounded-lg">Sebelumnya</button>
+                    <button id="quiz-next-btn" onclick="navigateQuestion(1)" class="bg-[#FE4D01] hover:bg-[#E64500] text-white font-bold py-2 px-6 rounded-lg">Selanjutnya</button>
+                    <button id="quiz-submit-btn" onclick="submitQuiz()" class="bg-[#FE4D01] hover:bg-[#E64500] text-white font-bold py-2 px-6 rounded-lg hidden">Selesai & Kumpulkan</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== PAGE: QUIZ RESULTS (GURU) ===== -->
+        <div id="quiz-results-page" class="page">
+            <nav class="mb-4 text-sm text-gray-500" id="quiz-results-breadcrumbs"></nav>
+             <header class="mb-6 pb-4 border-b">
+                <h1 id="quiz-results-title" class="text-3xl font-bold text-[#243771]"></h1>
+                <p class="text-gray-500">Analisis Hasil Ujian</p>
+            </header>
+            <div class="grid lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2 bg-white p-6 rounded-lg shadow">
+                     <h2 class="text-xl font-semibold mb-4">Distribusi Nilai</h2>
+                     <div class="chart-container" style="position: relative; height:40vh; max-height:400px; width:100%;">
+                        <canvas id="score-distribution-chart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <h2 class="text-xl font-semibold mb-4">Statistik Ujian</h2>
+                    <div id="quiz-stats" class="space-y-3 text-gray-600"></div>
+                </div>
+            </div>
+            <div class="mt-8 bg-white p-6 rounded-lg shadow">
+                 <h2 class="text-xl font-semibold mb-4">Hasil per Siswa</h2>
+                 <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Siswa</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Waktu Selesai</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nilai</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="student-results-table" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MODALS ===== -->
+    <div id="create-classroom-modal" class="modal-overlay">
+        <div class="modal-content bg-white w-full max-w-md p-6 rounded-lg">
+            <h2 class="text-xl font-bold mb-4">Buat Kelas Baru</h2>
+            <form onsubmit="event.preventDefault(); createClassroom();">
+                <div class="mb-4"><label for="classroom_name" class="block text-sm font-medium text-gray-700">Nama Kelas</label><input type="text" id="classroom_name" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2" required></div>
+                <div class="mb-4"><label for="classroom_section" class="block text-sm font-medium text-gray-700">Bagian / Seksi</label><input type="text" id="classroom_section" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2"></div>
+                <div class="flex justify-end space-x-3 mt-6"><button type="button" onclick="closeModal()" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg">Batal</button><button type="submit" class="bg-[#FE4D01] text-white px-4 py-2 rounded-lg">Buat</button></div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="join-classroom-modal" class="modal-overlay">
+         <div class="modal-content bg-white w-full max-w-md p-6 rounded-lg">
+            <h2 class="text-xl font-bold mb-4">Gabung Kelas</h2>
+            <form onsubmit="event.preventDefault(); joinClassroom();">
+                <div class="mb-4"><label for="join_class_code" class="block text-sm font-medium text-gray-700">Kode Kelas</label><input type="text" id="join_class_code" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2" placeholder="Masukkan kode..." required></div>
+                <div class="flex justify-end space-x-3 mt-6"><button type="button" onclick="closeModal()" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg">Batal</button><button type="submit" class="bg-[#FFC100] text-gray-800 px-4 py-2 rounded-lg">Gabung</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="create-content-modal" class="modal-overlay">
+         <div class="modal-content bg-white w-full max-w-md p-6 rounded-lg">
+            <h2 id="create-content-title" class="text-xl font-bold mb-4"></h2>
+            <form id="create-content-form" onsubmit="event.preventDefault(); createContent();">
+                 <input type="hidden" id="content_type" value="">
+                 <div class="mb-4"><label for="content_title" class="block text-sm font-medium text-gray-700">Judul</label><input type="text" id="content_title" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2" required></div>
+                 <div id="create-content-fields"></div>
+                 <div class="flex justify-end space-x-3 mt-6"><button type="button" onclick="closeModal()" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg">Batal</button><button type="submit" class="bg-[#FE4D01] text-white px-4 py-2 rounded-lg">Simpan</button></div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="material-viewer-modal" class="modal-overlay">
+         <div class="modal-content bg-white w-full max-w-2xl p-6 rounded-lg">
+             <div class="flex justify-between items-center mb-4">
+                 <h2 id="material-viewer-title" class="text-xl font-bold"></h2>
+                 <button onclick="closeModal()">✕</button>
+             </div>
+             <div id="material-viewer-content" class="bg-gray-100 p-8 rounded-md h-96 flex items-center justify-center"></div>
+         </div>
+    </div>
+
+    <!-- ===== NOTIFICATION ===== -->
+    <div id="notification" class="notification bg-gray-800 text-white py-2 px-5 rounded-full shadow-lg">
+        <p id="notification-message"></p>
+    </div>
+
+<script>
+// ===== DATABASE MOCK =====
+const db = {
+    users: [
+        { user_id: 1, full_name: "Budi Do Re Mi", email: "budi.guru@email.com", role: "instructor" },
+        { user_id: 2, full_name: "Ani Lestari", email: "ani.murid@email.com", role: "student" },
+        { user_id: 3, full_name: "Charlie Sanjaya", email: "charlie.murid@email.com", role: "student" },
+        { user_id: 4, full_name: "Dian Paramita", email: "dian.murid@email.com", role: "student" },
+    ],
+    classrooms: [
+        { classroom_id: 1, owner_id: 1, name: "Kelas 12 IPA 1", section: "Tahun Ajaran 2024/2025", class_code: "GFX-123" },
+        { classroom_id: 2, owner_id: 1, name: "Kelas 11 IPS 2", section: "Tahun Ajaran 2024/2025", class_code: "HZY-456" },
+    ],
+    classroom_members: [
+        { member_id: 1, classroom_id: 1, user_id: 1, role: "teacher" },
+        { member_id: 2, classroom_id: 1, user_id: 2, role: "student" },
+        { member_id: 3, classroom_id: 1, user_id: 3, role: "student" },
+        { member_id: 4, classroom_id: 1, user_id: 4, role: "student" },
+        { member_id: 5, classroom_id: 2, user_id: 1, role: "teacher" },
+    ],
+    courses: [
+        { course_id: 1, classroom_id: 1, instructor_id: 1, title: "Fisika", description: "Mempelajari dasar-dasar fisika klasik, dari kinematika hingga termodinamika." },
+        { course_id: 2, classroom_id: 1, instructor_id: 1, title: "Matematika Wajib", description: "Mengupas konsep-konsep matematika esensial seperti kalkulus dan statistik." },
+        { course_id: 3, classroom_id: 2, instructor_id: 1, title: "Sosiologi", description: "Memahami struktur dan dinamika masyarakat serta interaksi sosial." },
+    ],
+    modules: [
+        { module_id: 1, course_id: 1, title: "Bab 1: Kinematika Gerak Lurus", module_order: 1 },
+        { module_id: 2, course_id: 1, title: "Bab 2: Hukum Newton Tentang Gerak", module_order: 2 },
+    ],
+    materials: [
+        { material_id: 1, module_id: 2, title: "Video: Penjelasan Hukum Newton", content_type: "video", url: "https://www.youtube.com/embed/example" },
+        { material_id: 2, module_id: 2, title: "PDF: Rangkuman Gaya & Gerak", content_type: "pdf", url: "#" },
+    ],
+    assignments: [
+        { assignment_id: 1, course_id: 1, title: "Latihan Soal Hukum Newton", description: "Kerjakan soal-soal terlampir di buku paket halaman 50. Kumpulkan dalam bentuk foto/scan.", due_date: "2025-10-15T23:59:00" },
+    ],
+    submissions: [
+        { submission_id: 1, assignment_id: 1, student_id: 3, file_url: "#", submission_date: "2025-10-14T20:00:00", grade: 85, feedback: "Bagus, pengerjaan sudah benar." },
+        { submission_id: 2, assignment_id: 1, student_id: 4, file_url: "#", submission_date: "2025-10-15T10:00:00", grade: null, feedback: null },
+    ],
+    quizzes: [
+        { quiz_id: 1, course_id: 1, title: "Kuis Hukum Newton", description: "Kuis singkat untuk menguji pemahaman Anda tentang Hukum I, II, dan III Newton.", time_limit_minutes: 10 },
+    ],
+    questions: [
+        { question_id: 1, quiz_id: 1, question_text: "Sebuah benda yang awalnya diam akan tetap diam, dan benda yang bergerak akan terus bergerak dengan kecepatan konstan, kecuali jika ada gaya eksternal yang bekerja padanya. Pernyataan ini dikenal sebagai...", question_type: "multiple_choice", points: 10 },
+        { question_id: 2, quiz_id: 1, question_text: "Jika sebuah benda dengan massa 5 kg diberi gaya sebesar 20 N, berapakah percepatan yang dialaminya?", question_type: "multiple_choice", points: 10 },
+        { question_id: 3, quiz_id: 1, question_text: "Jelaskan dengan kata-kata Anda sendiri mengenai konsep 'aksi-reaksi' dalam Hukum III Newton.", question_type: "essay", points: 10 },
+    ],
+    question_options: [
+        { option_id: 1, question_id: 1, option_text: "Hukum Newton I", is_correct: true },
+        { option_id: 2, question_id: 1, option_text: "Hukum Newton II", is_correct: false },
+        { option_id: 3, question_id: 1, option_text: "Hukum Newton III", is_correct: false },
+        { option_id: 4, question_id: 2, option_text: "2 m/s²", is_correct: false },
+        { option_id: 5, question_id: 2, option_text: "4 m/s²", is_correct: true },
+        { option_id: 6, question_id: 2, option_text: "100 m/s²", is_correct: false },
+    ],
+    quiz_attempts: [
+        { attempt_id: 1, quiz_id: 1, student_id: 2, start_time: "2025-09-02T19:00:00", end_time: "2025-09-02T19:08:00", score: 90 },
+        { attempt_id: 2, quiz_id: 1, student_id: 3, start_time: "2025-09-02T19:02:00", end_time: "2025-09-02T19:10:00", score: 50 },
+        { attempt_id: 3, quiz_id: 1, student_id: 4, start_time: "2025-09-02T19:05:00", end_time: "2025-09-02T19:15:00", score: 70 },
+    ]
+};
+
+// ===== APP STATE =====
+const state = {
+    currentPage: 'login-page',
+    currentUser: null,
+    currentClassroom: null,
+    currentCourse: null,
+    currentAssignment: null,
+    currentQuiz: null,
+    activeModal: null,
+    quizState: {
+        currentQuestionIndex: 0,
+        answers: [],
+        timer: null,
+        timeLeft: 0,
+    }
+};
+
+// ===== UTILITIES (MODAL, NOTIFICATION) =====
+function openModal(modalId) {
+    state.activeModal = modalId;
+    document.getElementById(modalId).classList.add('flex');
+}
+function closeModal() {
+    if (state.activeModal) {
+        document.getElementById(state.activeModal).classList.remove('flex');
+        state.activeModal = null;
+    }
+}
+function showNotification(message, type = 'success') {
+    const notif = document.getElementById('notification');
+    const notifMessage = document.getElementById('notification-message');
+    notifMessage.textContent = message;
+    notif.classList.remove('bg-gray-800', 'bg-red-500');
+    notif.classList.add(type === 'success' ? 'bg-gray-800' : 'bg-red-500');
+    notif.classList.add('show');
+    setTimeout(() => { notif.classList.remove('show'); }, 3000);
+}
+
+// ===== NAVIGATION =====
+function showPage(pageId) {
+    document.querySelectorAll('.page').forEach(page => page.classList.remove('active-page'));
+    document.getElementById(pageId).classList.add('active-page');
+    state.currentPage = pageId;
+    window.scrollTo(0, 0);
+}
+
+function loginAs(role) {
+    if (role === 'instructor') {
+        state.currentUser = db.users.find(u => u.role === 'instructor');
+        renderInstructorDashboard();
+        showPage('instructor-dashboard-page');
+    } else {
+        state.currentUser = db.users.find(u => u.user_id === 2);
+        renderStudentDashboard();
+        showPage('student-dashboard-page');
+    }
+}
+
+function logout() {
+    state.currentUser = null;
+    showPage('login-page');
+}
+
+function viewClassroom(classroomId) {
+    state.currentClassroom = db.classrooms.find(c => c.classroom_id === classroomId);
+    renderClassroomDetail();
+    showPage('classroom-detail-page');
+}
+
+function viewCourse(courseId) {
+    state.currentCourse = db.courses.find(c => c.course_id === courseId);
+    renderCourseDetail();
+    showPage('course-detail-page');
+}
+
+function viewAssignment(assignmentId) {
+    state.currentAssignment = db.assignments.find(a => a.assignment_id === assignmentId);
+    if(state.currentUser.role === 'instructor') renderAssignmentGradingPage();
+    else renderAssignmentSubmissionPage();
+    showPage('assignment-detail-page');
+}
+
+function viewQuizResults(quizId) {
+    state.currentQuiz = db.quizzes.find(q => q.quiz_id === quizId);
+    renderQuizResults();
+    showPage('quiz-results-page');
+}
+
+function startQuiz(quizId) {
+    state.currentQuiz = db.quizzes.find(q => q.quiz_id === quizId);
+    state.quizState.currentQuestionIndex = 0;
+    const questions = db.questions.filter(q => q.quiz_id === quizId);
+    state.quizState.answers = questions.map(q => ({ question_id: q.question_id, answer: null }));
+    state.quizState.timeLeft = state.currentQuiz.time_limit_minutes * 60;
+    
+    document.getElementById('quiz-title').textContent = state.currentQuiz.title;
+    renderQuizQuestion();
+    startTimer();
+    showPage('quiz-taking-page');
+}
+
+
+// ===== CRUD & ACTIONS =====
+function createClassroom() {
+    const name = document.getElementById('classroom_name').value;
+    const section = document.getElementById('classroom_section').value;
+    const newClass = {
+        classroom_id: Date.now(),
+        owner_id: state.currentUser.user_id,
+        name,
+        section,
+        class_code: Math.random().toString(36).substring(2, 8).toUpperCase()
+    };
+    db.classrooms.push(newClass);
+    renderInstructorDashboard();
+    closeModal();
+    showNotification("Kelas baru berhasil dibuat!");
+}
+
+function joinClassroom() {
+    const code = document.getElementById('join_class_code').value;
+    const classroom = db.classrooms.find(c => c.class_code.toLowerCase() === code.toLowerCase());
+    if (classroom) {
+        const isMember = db.classroom_members.find(m => m.classroom_id === classroom.classroom_id && m.user_id === state.currentUser.user_id);
+        if (!isMember) {
+            db.classroom_members.push({ member_id: Date.now(), classroom_id: classroom.classroom_id, user_id: state.currentUser.user_id, role: 'student' });
+        }
+        renderStudentDashboard();
+        closeModal();
+        showNotification(`Berhasil bergabung dengan kelas ${classroom.name}!`);
+    } else {
+        showNotification("Kode kelas tidak ditemukan.", "error");
+    }
+}
+
+function openCreateContentModal(type) {
+    document.getElementById('content_type').value = type;
+    const titleEl = document.getElementById('create-content-title');
+    const fieldsEl = document.getElementById('create-content-fields');
+    let fieldsHTML = '';
+    
+    if (type === 'module') {
+        titleEl.textContent = 'Buat Modul Baru';
+    } else if (type === 'assignment') {
+        titleEl.textContent = 'Buat Tugas Baru';
+        fieldsHTML = `<div class="mb-4"><label for="content_desc" class="block text-sm font-medium">Deskripsi</label><textarea id="content_desc" rows="3" class="mt-1 block w-full border p-2 rounded"></textarea></div><div class="mb-4"><label for="content_due_date" class="block text-sm font-medium">Batas Waktu</label><input type="datetime-local" id="content_due_date" class="mt-1 block w-full border p-2 rounded"></div>`;
+    } else if (type === 'quiz') {
+        titleEl.textContent = 'Buat Ujian Baru';
+        fieldsHTML = `<div class="mb-4"><label for="content_desc" class="block text-sm font-medium">Deskripsi</label><textarea id="content_desc" rows="3" class="mt-1 block w-full border p-2 rounded"></textarea></div><div class="mb-4"><label for="content_time" class="block text-sm font-medium">Durasi (Menit)</label><input type="number" id="content_time" class="mt-1 block w-full border p-2 rounded"></div>`;
+    }
+    
+    fieldsEl.innerHTML = fieldsHTML;
+    openModal('create-content-modal');
+}
+
+function createContent() {
+    const type = document.getElementById('content_type').value;
+    const title = document.getElementById('content_title').value;
+
+    if (type === 'module') {
+        db.modules.push({ module_id: Date.now(), course_id: state.currentCourse.course_id, title, module_order: db.modules.length + 1 });
+    } else if (type === 'assignment') {
+        db.assignments.push({ assignment_id: Date.now(), course_id: state.currentCourse.course_id, title, description: document.getElementById('content_desc').value, due_date: document.getElementById('content_due_date').value });
+    } else if (type === 'quiz') {
+        db.quizzes.push({ quiz_id: Date.now(), course_id: state.currentCourse.course_id, title, description: document.getElementById('content_desc').value, time_limit_minutes: document.getElementById('content_time').value });
+    }
+    
+    renderCourseDetail();
+    closeModal();
+    showNotification(`${type.charAt(0).toUpperCase() + type.slice(1)} berhasil dibuat!`);
+}
+
+function openMaterialViewer(materialId) {
+    const material = db.materials.find(m => m.material_id === materialId);
+    document.getElementById('material-viewer-title').textContent = material.title;
+    const contentEl = document.getElementById('material-viewer-content');
+    if (material.content_type === 'video') {
+        contentEl.innerHTML = `<p class="text-gray-500">Menampilkan konten video...</p>`;
+    } else {
+        contentEl.innerHTML = `<p class="text-gray-500">Menampilkan dokumen PDF...</p>`;
+    }
+    openModal('material-viewer-modal');
+}
+
+function submitAssignment() {
+    const existingSubmission = db.submissions.find(s => s.assignment_id === state.currentAssignment.assignment_id && s.student_id === state.currentUser.user_id);
+    if (existingSubmission) {
+        showNotification("Anda sudah mengumpulkan tugas ini.", "error");
+        return;
+    }
+    db.submissions.push({
+        submission_id: Date.now(),
+        assignment_id: state.currentAssignment.assignment_id,
+        student_id: state.currentUser.user_id,
+        file_url: "#",
+        submission_date: new Date().toISOString(),
+        grade: null,
+        feedback: null
+    });
+    renderAssignmentSubmissionPage();
+    showNotification("Tugas berhasil dikumpulkan!");
+}
+
+// ===== DYNAMIC RENDERING =====
+function renderInstructorDashboard() {
+    const list = document.getElementById('instructor-class-list');
+    const instructorClasses = db.classrooms.filter(c => c.owner_id === state.currentUser.user_id);
+    list.innerHTML = instructorClasses.map(c => `
+        <div onclick="viewClassroom(${c.classroom_id})" class="bg-white p-6 rounded-lg shadow-md cursor-pointer card-hover">
+            <div class="h-24 bg-[#FE4D01] rounded-md mb-4 flex items-center justify-center">
+                <h3 class="text-xl font-bold text-white p-2 text-center">${c.name}</h3>
+            </div>
+            <p class="text-gray-600">${c.section}</p>
+            <p class="text-sm text-gray-400 mt-2">Kode: ${c.class_code}</p>
+        </div>
+    `).join('');
+}
+
+function renderStudentDashboard() {
+    const list = document.getElementById('student-class-list');
+    const studentClassIds = db.classroom_members.filter(m => m.user_id === state.currentUser.user_id && m.role === 'student').map(m => m.classroom_id);
+    const studentClasses = db.classrooms.filter(c => studentClassIds.includes(c.classroom_id));
+    
+    list.innerHTML = studentClasses.map(c => {
+        const instructor = db.users.find(u => u.user_id === c.owner_id);
+        return `
+            <div onclick="viewClassroom(${c.classroom_id})" class="bg-white p-6 rounded-lg shadow-md cursor-pointer card-hover">
+                <div class="h-24 bg-[#FFC100] rounded-md mb-4 flex items-center justify-center">
+                    <h3 class="text-xl font-bold text-gray-800 p-2 text-center">${c.name}</h3>
+                </div>
+                <p class="text-gray-600">${c.section}</p>
+                <p class="text-sm text-gray-400 mt-2">Pengajar: ${instructor.full_name}</p>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderClassroomDetail(activeTab = 'courses') {
+    document.getElementById('classroom-detail-title').textContent = state.currentClassroom.name;
+    document.getElementById('classroom-detail-section').textContent = state.currentClassroom.section;
+    document.getElementById('classroom-detail-code').textContent = state.currentClassroom.class_code;
+    
+    let breadcrumbs = `<a href="#" onclick="showPage('${state.currentUser.role}-dashboard-page')" class="hover:underline">Dashboard</a> &gt; ${state.currentClassroom.name}`;
+    document.getElementById('classroom-breadcrumbs').innerHTML = breadcrumbs;
+    
+    const tabsContainer = document.getElementById('classroom-tabs');
+    let tabs = [{ id: 'courses', label: 'Mata Pelajaran' }];
+    if(state.currentUser.role === 'instructor') {
+        tabs.push({ id: 'members', label: 'Anggota' });
+    }
+    
+    tabsContainer.innerHTML = tabs.map(tab => `<button onclick="renderClassroomDetail('${tab.id}')" class="tab-button py-2 px-1 border-b-2 ${activeTab === tab.id ? 'active' : 'border-transparent text-gray-500 hover:border-gray-300'}">${tab.label}</button>`).join('');
+
+    const contentContainer = document.getElementById('classroom-tab-content');
+    if (activeTab === 'courses') {
+        const courses = db.courses.filter(c => c.classroom_id === state.currentClassroom.classroom_id);
+        contentContainer.innerHTML = `
+             <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-semibold">Daftar Mata Pelajaran</h3>
+                ${state.currentUser.role === 'instructor' ? '<button class="bg-[#243771] text-white font-bold py-2 px-4 rounded-lg text-sm">+ Tambah Mapel</button>' : ''}
+            </div>
+            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                ${courses.map(course => {
+                    const instructor = db.users.find(u => u.user_id === course.instructor_id);
+                    return `
+                    <div onclick="viewCourse(${course.course_id})" class="bg-white p-5 rounded-lg border border-gray-200 cursor-pointer card-hover">
+                        <h3 class="text-lg font-semibold text-[#243771]">${course.title}</h3>
+                        <p class="text-sm text-gray-500 mt-1">Pengajar: ${instructor.full_name}</p>
+                    </div>`
+                }).join('') || '<p>Belum ada mata pelajaran.</p>'}
+            </div>
+        `;
+    } else if (activeTab === 'members') {
+        const members = db.classroom_members.filter(m => m.classroom_id === state.currentClassroom.classroom_id);
+        const teachers = members.filter(m => m.role==='teacher');
+        const students = members.filter(m => m.role==='student');
+        contentContainer.innerHTML = `
+            <div class="bg-white p-6 rounded-lg shadow">
+                 <h3 class="text-xl font-semibold mb-4 text-[#FE4D01]">Pengajar (${teachers.length})</h3>
+                 <ul class="divide-y divide-gray-200">${teachers.map(m => `
+                    <li class="py-3 flex items-center justify-between"><span>${db.users.find(u => u.user_id === m.user_id).full_name}</span><span class="text-sm text-gray-400">${db.users.find(u => u.user_id === m.user_id).email}</span></li>
+                 `).join('')}</ul>
+                 <h3 class="text-xl font-semibold my-4 pt-4 border-t text-[#243771]">Siswa (${students.length})</h3>
+                 <ul class="divide-y divide-gray-200">${students.map(m => `
+                    <li class="py-3 flex items-center justify-between"><span>${db.users.find(u => u.user_id === m.user_id).full_name}</span><span class="text-sm text-gray-400">${db.users.find(u => u.user_id === m.user_id).email}</span></li>
+                 `).join('')}</ul>
+            </div>
+        `;
+    }
+}
+
+function renderCourseDetail() {
+    document.getElementById('course-detail-title').textContent = state.currentCourse.title;
+    document.getElementById('course-detail-description').textContent = state.currentCourse.description;
+
+    let breadcrumbs = `<a href="#" onclick="showPage('${state.currentUser.role}-dashboard-page')" class="hover:underline">Dashboard</a> &gt; 
+                       <a href="#" onclick="viewClassroom(${state.currentClassroom.classroom_id})" class="hover:underline">${state.currentClassroom.name}</a> &gt; 
+                       ${state.currentCourse.title}`;
+    document.getElementById('course-breadcrumbs').innerHTML = breadcrumbs;
+
+    if (state.currentUser.role === 'instructor') {
+        document.getElementById('course-action-buttons').innerHTML = `
+            <button onclick="openCreateContentModal('module')" class="bg-indigo-100 text-indigo-700 font-semibold py-2 px-4 rounded-lg text-sm">+ Modul</button>
+            <button onclick="openCreateContentModal('assignment')" class="bg-yellow-100 text-yellow-800 font-semibold py-2 px-4 rounded-lg text-sm">+ Tugas</button>
+            <button onclick="openCreateContentModal('quiz')" class="bg-orange-100 text-orange-700 font-semibold py-2 px-4 rounded-lg text-sm">+ Ujian</button>
+        `;
+    } else {
+        document.getElementById('course-action-buttons').innerHTML = '';
+    }
+    
+    const contentContainer = document.getElementById('course-content-container');
+    const modules = db.modules.filter(m => m.course_id === state.currentCourse.course_id);
+    const assignments = db.assignments.filter(a => a.course_id === state.currentCourse.course_id);
+    const quizzes = db.quizzes.filter(q => q.course_id === state.currentCourse.course_id);
+
+    let contentHTML = ``;
+    contentHTML += `<div><h2 class="text-xl font-semibold mb-3">Materi Pembelajaran</h2><div class="space-y-4">
+        ${modules.map(module => `
+            <div class="bg-white p-4 rounded-lg border">
+                <h3 class="font-semibold text-gray-800">${module.title}</h3>
+                <ul class="mt-2 ml-4 space-y-2">
+                ${db.materials.filter(mat => mat.module_id === module.module_id).map(mat => `<li onclick="openMaterialViewer(${mat.material_id})" class="flex items-center text-gray-600 cursor-pointer hover:text-[#243771]"><span class="mr-2">${mat.content_type === 'video' ? '▶️' : '📄'}</span> ${mat.title}</li>`).join('')}
+                </ul>
+            </div>`).join('') || '<p class="text-gray-500">Belum ada materi.</p>'}</div></div>`;
+
+    contentHTML += `<div><h2 class="text-xl font-semibold mb-3">Tugas</h2><div class="space-y-3">
+        ${assignments.map(a => `<div onclick="viewAssignment(${a.assignment_id})" class="bg-white p-4 rounded-lg border flex justify-between items-center cursor-pointer hover:border-yellow-500"><div><p class="font-semibold">${a.title}</p><p class="text-sm text-gray-500">Batas Waktu: ${new Date(a.due_date).toLocaleString()}</p></div><span class="text-sm font-medium bg-yellow-100 text-yellow-800 py-1 px-3 rounded-full">Lihat Detail</span></div>`).join('') || '<p class="text-gray-500">Belum ada tugas.</p>'}</div></div>`;
+
+    contentHTML += `<div><h2 class="text-xl font-semibold mb-3">Ujian & Kuis</h2><div class="space-y-3">
+        ${quizzes.map(q => {
+            const actionButton = state.currentUser.role === 'student'
+                ? `<button onclick="startQuiz(${q.quiz_id})" class="bg-[#FE4D01] hover:bg-[#E64500] text-white font-semibold py-1 px-3 rounded-full text-sm">Mulai Kuis</button>`
+                : `<button onclick="viewQuizResults(${q.quiz_id})" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-1 px-3 rounded-full text-sm">Lihat Hasil</button>`;
+            return `<div class="bg-white p-4 rounded-lg border flex justify-between items-center"><div><p class="font-semibold">${q.title}</p><p class="text-sm text-gray-500">Durasi: ${q.time_limit_minutes} menit</p></div>${actionButton}</div>`
+        }).join('') || '<p class="text-gray-500">Belum ada ujian.</p>'}</div></div>`;
+
+    contentContainer.innerHTML = contentHTML;
+}
+
+function renderAssignmentSubmissionPage() {
+    const pageContainer = document.getElementById('assignment-detail-page');
+    const assignment = state.currentAssignment;
+    const submission = db.submissions.find(s => s.assignment_id === assignment.assignment_id && s.student_id === state.currentUser.user_id);
+    let breadcrumbs = `<a href="#" onclick="viewCourse(${state.currentCourse.course_id})" class="hover:underline">${state.currentCourse.title}</a> &gt; ${assignment.title}`;
+    
+    let submissionStatusHTML = '';
+    if (submission) {
+        submissionStatusHTML = `
+            <h3 class="text-lg font-semibold mb-2">Status Pengumpulan</h3>
+            <div class="space-y-2 text-sm">
+                <p>Status: <span class="font-semibold ${submission.grade ? 'text-green-600' : 'text-blue-600'}">${submission.grade ? 'Sudah Dinilai' : 'Terkumpul'}</span></p>
+                <p>Waktu Kumpul: <span class="font-semibold">${new Date(submission.submission_date).toLocaleString()}</span></p>
+                <p>Nilai: <span class="font-bold text-2xl text-[#243771]">${submission.grade || 'Belum dinilai'}</span></p>
+                ${submission.feedback ? `<div class="mt-2 border-t pt-2"><p class="font-semibold">Feedback Guru:</p><p class="text-gray-600 italic">"${submission.feedback}"</p></div>` : ''}
+            </div>
+        `;
+    } else {
+        submissionStatusHTML = `
+            <h3 class="text-lg font-semibold mb-2">Kumpulkan Tugas Anda</h3>
+            <p class="text-sm text-gray-500 mb-4">Upload file Anda di sini. (Simulasi)</p>
+            <button onclick="submitAssignment()" class="w-full bg-[#FE4D01] hover:bg-[#E64500] text-white font-bold py-2 px-4 rounded-lg">Kumpulkan Tugas</button>
+        `;
+    }
+
+    pageContainer.innerHTML = `
+        <nav class="mb-4 text-sm text-gray-500">${breadcrumbs}</nav>
+        <header class="mb-6 pb-4 border-b">
+            <h1 class="text-3xl font-bold text-[#243771]">${assignment.title}</h1>
+            <p class="text-sm text-gray-500 mt-1">Batas Waktu: ${new Date(assignment.due_date).toLocaleString()}</p>
+        </header>
+        <div class="grid md:grid-cols-3 gap-8">
+            <div class="md:col-span-2 bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-semibold mb-2">Deskripsi Tugas</h2>
+                <p class="text-gray-600">${assignment.description}</p>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow">
+                ${submissionStatusHTML}
+            </div>
+        </div>
+    `;
+}
+
+function renderAssignmentGradingPage() {
+    const pageContainer = document.getElementById('assignment-detail-page');
+    const assignment = state.currentAssignment;
+    const submissions = db.submissions.filter(s => s.assignment_id === assignment.assignment_id);
+    const students = db.classroom_members.filter(m => m.classroom_id === state.currentClassroom.classroom_id && m.role === 'student');
+    let breadcrumbs = `<a href="#" onclick="viewCourse(${state.currentCourse.course_id})" class="hover:underline">${state.currentCourse.title}</a> &gt; ${assignment.title}`;
+    
+    pageContainer.innerHTML = `
+        <nav class="mb-4 text-sm text-gray-500">${breadcrumbs}</nav>
+        <header class="mb-6 pb-4 border-b">
+            <h1 class="text-3xl font-bold text-[#243771]">Pengumpulan: ${assignment.title}</h1>
+            <p class="text-sm text-gray-500 mt-1">${submissions.length} dari ${students.length} siswa telah mengumpulkan.</p>
+        </header>
+        <div class="bg-white p-6 rounded-lg shadow">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Siswa</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nilai</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                    ${students.map(student => {
+                        const submission = submissions.find(s => s.student_id === student.user_id);
+                        const studentInfo = db.users.find(u => u.user_id === student.user_id);
+                        return `
+                            <tr>
+                                <td class="px-6 py-4">${studentInfo.full_name}</td>
+                                <td class="px-6 py-4">${submission ? `<span class="text-green-600">Terkumpul</span>` : `<span class="text-red-600">Belum</span>`}</td>
+                                <td class="px-6 py-4">${submission ? (submission.grade || '-') : '-'}</td>
+                                <td class="px-6 py-4">${submission ? `<button class="text-sm text-[#243771] hover:underline">Beri Nilai</button>`: ''}</td>
+                            </tr>
+                        `
+                    }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+// ===== QUIZ LOGIC (rest is the same) =====
+let scoreChart = null;
+function renderQuizResults() {
+    let breadcrumbs = `<a href="#" onclick="showPage('${state.currentUser.role}-dashboard-page')" class="hover:underline">Dashboard</a> &gt; 
+                       <a href="#" onclick="viewClassroom(${state.currentClassroom.classroom_id})" class="hover:underline">${state.currentClassroom.name}</a> &gt; 
+                       <a href="#" onclick="viewCourse(${state.currentCourse.course_id})" class="hover:underline">${state.currentCourse.title}</a> &gt; 
+                       Hasil: ${state.currentQuiz.title}`;
+    document.getElementById('quiz-results-breadcrumbs').innerHTML = breadcrumbs;
+    document.getElementById('quiz-results-title').textContent = `Hasil: ${state.currentQuiz.title}`;
+    
+    const attempts = db.quiz_attempts.filter(a => a.quiz_id === state.currentQuiz.quiz_id);
+    const totalStudents = db.classroom_members.filter(m => m.classroom_id === state.currentClassroom.classroom_id && m.role === 'student').length;
+    
+    const scores = attempts.map(a => a.score);
+    const averageScore = scores.reduce((a, b) => a + b, 0) / scores.length || 0;
+    document.getElementById('quiz-stats').innerHTML = `
+        <p>Partisipasi: <strong>${attempts.length} dari ${totalStudents} siswa</strong></p>
+        <p>Nilai Rata-rata: <strong>${averageScore.toFixed(2)}</strong></p>
+        <p>Nilai Tertinggi: <strong>${Math.max(...scores, 0)}</strong></p>
+        <p>Nilai Terendah: <strong>${Math.min(...scores, 100)}</strong></p>
+    `;
+
+    const tableBody = document.getElementById('student-results-table');
+    tableBody.innerHTML = attempts.map(attempt => {
+        const student = db.users.find(u => u.user_id === attempt.student_id);
+        return `
+            <tr>
+                <td class="px-6 py-4 whitespace-nowrap">${student.full_name}</td>
+                <td class="px-6 py-4 whitespace-nowrap">${new Date(attempt.end_time).toLocaleString()}</td>
+                <td class="px-6 py-4 whitespace-nowrap font-semibold">${attempt.score}</td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${attempt.score >= 70 ? 'bg-orange-100 text-orange-800' : 'bg-red-100 text-red-800'}">
+                        ${attempt.score >= 70 ? 'Lulus' : 'Remidi'}
+                    </span>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    const ctx = document.getElementById('score-distribution-chart').getContext('2d');
+    const scoreRanges = { '0-49': 0, '50-69': 0, '70-89': 0, '90-100': 0 };
+    scores.forEach(score => {
+        if (score < 50) scoreRanges['0-49']++;
+        else if (score < 70) scoreRanges['50-69']++;
+        else if (score < 90) scoreRanges['70-89']++;
+        else scoreRanges['90-100']++;
+    });
+
+    if(scoreChart) scoreChart.destroy();
+    scoreChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: Object.keys(scoreRanges),
+            datasets: [{
+                label: 'Jumlah Siswa',
+                data: Object.values(scoreRanges),
+                backgroundColor: ['#EF4444', '#FFC100', '#243771', '#FE4D01'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+            plugins: { legend: { display: false }, tooltip: { displayColors: false } }
+        }
+    });
+}
+
+function startTimer() {
+    const timerEl = document.getElementById('quiz-timer');
+    clearInterval(state.quizState.timer);
+    state.quizState.timer = setInterval(() => {
+        state.quizState.timeLeft--;
+        const minutes = Math.floor(state.quizState.timeLeft / 60);
+        const seconds = state.quizState.timeLeft % 60;
+        timerEl.textContent = `Sisa Waktu: ${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        if (state.quizState.timeLeft <= 0) {
+            clearInterval(state.quizState.timer);
+            submitQuiz();
+        }
+    }, 1000);
+}
+
+function renderQuizQuestion() {
+    const questions = db.questions.filter(q => q.quiz_id === state.currentQuiz.quiz_id);
+    const currentQuestion = questions[state.quizState.currentQuestionIndex];
+    const container = document.getElementById('quiz-question-container');
+    
+    document.getElementById('quiz-progress').textContent = `Soal ${state.quizState.currentQuestionIndex + 1} dari ${questions.length}`;
+
+    let optionsHTML = '';
+    if (currentQuestion.question_type === 'multiple_choice') {
+        const options = db.question_options.filter(o => o.question_id === currentQuestion.question_id);
+        const savedAnswer = state.quizState.answers[state.quizState.currentQuestionIndex].answer;
+        optionsHTML = `<div class="mt-6 space-y-4">
+            ${options.map(opt => `
+                <label class="flex items-center p-4 border rounded-lg cursor-pointer hover:bg-orange-50">
+                    <input type="radio" name="option" value="${opt.option_id}" class="h-5 w-5 text-[#FE4D01] focus:ring-[#FE4D01]" onchange="saveAnswer(${opt.option_id})" ${savedAnswer == opt.option_id ? 'checked' : ''}>
+                    <span class="ml-4 text-gray-700">${opt.option_text}</span>
+                </label>
+            `).join('')}
+        </div>`;
+    } else {
+        const savedAnswer = state.quizState.answers[state.quizState.currentQuestionIndex].answer || '';
+        optionsHTML = `<div class="mt-6">
+            <textarea oninput="saveAnswer(this.value)" class="w-full p-2 border rounded focus:ring-[#FE4D01] focus:border-[#FE4D01]" rows="5" placeholder="Ketik jawaban Anda di sini...">${savedAnswer}</textarea>
+        </div>`;
+    }
+
+    container.innerHTML = `
+        <p class="text-lg text-gray-600 mb-2">Poin: ${currentQuestion.points}</p>
+        <h2 class="text-2xl font-semibold">${currentQuestion.question_text}</h2>
+        ${optionsHTML}
+    `;
+    
+    document.getElementById('quiz-prev-btn').style.visibility = state.quizState.currentQuestionIndex === 0 ? 'hidden' : 'visible';
+    document.getElementById('quiz-next-btn').classList.toggle('hidden', state.quizState.currentQuestionIndex === questions.length - 1);
+    document.getElementById('quiz-submit-btn').classList.toggle('hidden', state.quizState.currentQuestionIndex !== questions.length - 1);
+}
+
+function saveAnswer(answerValue) {
+    state.quizState.answers[state.quizState.currentQuestionIndex].answer = answerValue;
+}
+
+function navigateQuestion(direction) {
+    const questions = db.questions.filter(q => q.quiz_id === state.currentQuiz.quiz_id);
+    const newIndex = state.quizState.currentQuestionIndex + direction;
+    if (newIndex >= 0 && newIndex < questions.length) {
+        state.quizState.currentQuestionIndex = newIndex;
+        renderQuizQuestion();
+    }
+}
+
+function submitQuiz() {
+    clearInterval(state.quizState.timer);
+    showNotification("Ujian telah dikumpulkan!");
+    viewCourse(state.currentCourse.course_id);
+}
+
+// ===== INITIALIZATION =====
+window.onload = () => {
+    showPage('login-page');
+};
+</script>
+
+</body>
+</html>
+
